@@ -411,6 +411,26 @@ function tick() {
   tickShot();
 }
 
+/* ---------------- Previsão de término ----------------
+   Regra prática de torneio: acaba mais ou menos quando o big blind chega a 1/20 de todas as
+   fichas em jogo (cada um dos 2 últimos jogadores fica com uns 10 BB). A previsão é a metade
+   desse nível. Com o timer pausado, a conta considera que ele volta a correr agora. */
+const END_BB_FRACTION = 20;
+function estimatedEnd() {
+  const t = totals();
+  if (t.alive < 2 || !t.chips) return null;
+  const target = t.chips / END_BB_FRACTION;
+  let ms = 0;
+  for (let i = T().level; i < state.levels.length; i++) {
+    const lv = state.levels[i];
+    const len = i === T().level ? Math.max(0, remaining()) : levelMs(i);
+    if (!lv.isBreak && lv.bb >= target) return { at: Date.now() + ms + len / 2, after: false };
+    ms += len;
+  }
+  return { at: Date.now() + ms, after: true };
+}
+const fmtClock = (ts) => new Date(ts).toLocaleTimeString(LOCALE(), { hour: '2-digit', minute: '2-digit' });
+
 function renderTimer() {
   const t = T();
   const lv = state.levels[t.level];
@@ -445,7 +465,10 @@ function renderTimer() {
   const parts = [];
   if (nb !== null) parts.push(tr('☕ Intervalo em {time}', { time: fmtTime(nb) }));
   parts.push(tr('⏱ Torneio {time}', { time: fmtTime(elapsedMs()) }));
-  setText($('#infoLine'), parts.join('   ·   '));
+  const end = estimatedEnd();
+  if (end) parts.push(end.after ? tr('🏁 Fim previsto: depois do último nível') : tr('🏁 Fim previsto ~{time}', { time: fmtClock(end.at) }));
+  // Cada parte só quebra de linha inteira (espaços sem quebra dentro de cada uma)
+  setText($('#infoLine'), parts.map((x) => x.replace(/ /g, ' ')).join('   ·   '));
 
   // Situação do rebuy / add-on
   const badge = $('#rebuyStatus');
@@ -604,6 +627,95 @@ function useLevels(levels) {
   setWakeLock(false);
   save(); renderLevels(); renderTimer(); renderPlayers();
 }
+
+/* ---------------- Gerador de estrutura ----------------
+   Começa com o big blind em ~1/75 do stack inicial e sobe em progressão geométrica até o BB
+   chegar a ~1/20 das fichas estimadas no fim do tempo pedido (quando o torneio costuma acabar).
+   Os valores são arredondados para números "redondos" de ficha e há 3 níveis extras no fim,
+   para o relógio não parar se o torneio passar do tempo. */
+const NICE_BB = [50, 100, 150, 200, 250, 300, 400, 500, 600, 800, 1000, 1200, 1500, 2000, 2500, 3000,
+  4000, 5000, 6000, 8000, 10000, 12000, 15000, 20000, 25000, 30000, 40000, 50000, 60000, 80000,
+  100000, 120000, 150000, 200000, 250000, 300000, 400000, 500000, 600000, 800000, 1000000];
+const niceBB = (x) => NICE_BB.reduce((best, v) => (Math.abs(Math.log(v / x)) < Math.abs(Math.log(best / x)) ? v : best));
+const sbFor = (bb) => Math.max(25, Math.floor(bb / 2 / 25) * 25);
+let genPlayersTouched = false;
+
+function genOptions() {
+  const s = state.settings;
+  const players = Math.max(2, int($('#genPlayers').value) || 2);
+  const rebuysOn = s.chipsRebuy > 0 && (s.rebuyUntil > 0 || s.maxRebuys > 0);
+  const expRebuys = rebuysOn ? Math.round(players * 0.5) : 0; // metade dos jogadores faz rebuy, em média
+  const expAddons = addonEnabled() && s.chipsAddon > 0 ? Math.round(players * 0.75) : 0;
+  return {
+    players, expRebuys, expAddons,
+    hours: Math.min(12, Math.max(0.5, num($('#genHours').value) || 3)),
+    levelMin: Math.min(60, Math.max(5, int($('#genLevelMin').value) || 15)),
+    breakEvery: Math.min(20, Math.max(0, int($('#genBreakEvery').value))),
+    breakMin: Math.min(60, Math.max(1, int($('#genBreakMin').value) || 10)),
+    stack: s.chipsBuyin || 10000,
+    totalChips: players * (s.chipsBuyin || 10000) + expRebuys * s.chipsRebuy + expAddons * s.chipsAddon,
+  };
+}
+
+function generateLevels(o) {
+  const totalMin = o.hours * 60;
+  const breaksFor = (n) => (o.breakEvery ? Math.floor((n - 1) / o.breakEvery) : 0);
+  let n = Math.max(4, Math.floor(totalMin / o.levelMin));
+  while (n > 4 && n * o.levelMin + breaksFor(n) * o.breakMin > totalMin) n--;
+  const startBB = niceBB(Math.max(50, o.stack / 75));
+  const endBB = Math.max(startBB * 4, o.totalChips / END_BB_FRACTION);
+  const ratio = Math.pow(endBB / startBB, 1 / (n - 1));
+  const levels = [];
+  let prev = 0;
+  for (let i = 0; i < n + 3; i++) {
+    let bb = niceBB(startBB * Math.pow(ratio, i));
+    if (bb <= prev) bb = NICE_BB.find((v) => v > prev) || prev * 2;
+    prev = bb;
+    levels.push({ isBreak: false, sb: sbFor(bb), bb, ante: 0, min: o.levelMin });
+    if (o.breakEvery && (i + 1) % o.breakEvery === 0 && i < n - 1) {
+      levels.push({ isBreak: true, sb: 0, bb: 0, ante: 0, min: o.breakMin });
+    }
+  }
+  return { levels, planned: n };
+}
+
+function renderGenerator() {
+  if (!genPlayersTouched) $('#genPlayers').value = Math.max(2, state.players.length || 8);
+  const o = genOptions();
+  const { levels, planned } = generateLevels(o);
+  const play = levels.filter((l) => !l.isBreak);
+  const first = play[0];
+  const last = play[planned - 1];
+  const extra = [];
+  if (o.expRebuys) extra.push(tr('~{n} rebuys', { n: o.expRebuys }));
+  if (o.expAddons) extra.push(tr('~{n} add-ons', { n: o.expAddons }));
+  $('#genInfo').innerHTML = tr('Fichas estimadas: <b>{chips}</b> ({detail}). Começa em <b>{first}</b> e chega a <b>{last}</b> no tempo pedido ({n} níveis, mais 3 de reserva).', {
+    chips: fmtNum(o.totalChips),
+    detail: [tr('{n} entradas', { n: o.players }), ...extra].join(', '),
+    first: `${fmtNum(first.sb)}/${fmtNum(first.bb)}`,
+    last: `${fmtNum(last.sb)}/${fmtNum(last.bb)}`,
+    n: planned,
+  });
+}
+
+['#genPlayers', '#genHours', '#genLevelMin', '#genBreakEvery', '#genBreakMin'].forEach((sel) => {
+  $(sel).addEventListener('input', () => {
+    if (sel === '#genPlayers') genPlayersTouched = true;
+    renderGenerator();
+  });
+});
+
+$('#genBtn').addEventListener('click', async () => {
+  const o = genOptions();
+  const { levels, planned } = generateLevels(o);
+  const breaks = levels.filter((l) => l.isBreak).length;
+  const msg = tr('Substituir a estrutura atual por uma nova com {n} níveis para {h}h de jogo, mais 3 de reserva{b}? O timer volta para o nível 1.', {
+    n: planned, h: fmtNum(o.hours), b: breaks ? tr(' e {k} intervalo(s)', { k: breaks }) : '',
+  });
+  if (!await ask(msg, { okText: tr('Gerar') })) return;
+  useLevels(levels);
+  renderGenerator();
+});
 
 $('#resetLevelsBtn').addEventListener('click', async () => {
   if (!await ask(tr('Restaurar a estrutura de blinds padrão? O timer volta para o nível 1.'))) return;
@@ -848,6 +960,16 @@ function renderPlayers() {
   renderAvgStack(t);
   renderPotRanking(t);
   renderTables();
+  renderHeadsUp();
+  renderGenerator();
+}
+
+// Mão a mão: quando sobram 2 jogadores (num torneio que começou com mais de 2)
+function renderHeadsUp() {
+  const alive = state.players.filter((p) => !p.out);
+  const on = alive.length === 2 && state.players.length > 2;
+  $('#headsUpBadge').hidden = !on;
+  if (on) setText($('#headsUpBadge'), tr('⚔️ Mão a mão: {a} × {b}', { a: alive[0].name, b: alive[1].name }));
 }
 
 /* ---------------- Mesas e lugares ----------------

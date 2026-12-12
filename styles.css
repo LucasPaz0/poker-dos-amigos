@@ -297,6 +297,8 @@ table.levels { width: 100%; border-collapse: collapse; }
 .status-badge[hidden] { display: none; }
 .status-badge.open { background: rgba(76, 196, 111, .14); color: var(--green); }
 .status-badge.closed { background: rgba(224, 68, 58, .15); color: var(--red); }
+.status-badge.headsup { background: linear-gradient(180deg, #ff6a5c, #c0281c); color: #fff; font-size: 1rem; margin: 10px 4px 0; animation: pulse 1.2s ease-in-out infinite; }
+.gen-info b { color: var(--accent); }
 .status-badge.addon { background: linear-gradient(180deg, var(--gold-hi), var(--gold-lo)); color: #1a1000; animation: pulse 1.2s ease-in-out infinite; }
 @keyframes pulse { 50% { transform: scale(1.06); } }
 

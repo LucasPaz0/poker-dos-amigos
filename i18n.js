@@ -199,6 +199,28 @@ const EN = {
   'Cadastre pelo menos 2 jogadores para sortear.': 'Add at least 2 players to draw.',
   '🎲 Quem começa no botão': '🎲 Who starts on the button',
 
+  /* ---------- Mão a mão, previsão de término e gerador de estrutura ---------- */
+  '⚔️ Mão a mão: {a} × {b}': '⚔️ Heads-up: {a} × {b}',
+  '🏁 Fim previsto ~{time}': '🏁 Expected end ~{time}',
+  '🏁 Fim previsto: depois do último nível': '🏁 Expected end: after the last level',
+  'Gerador de estrutura': 'Structure generator',
+  'Diga quantas pessoas vão jogar e quanto tempo o torneio deve durar. O site monta os blinds usando as fichas e as regras de rebuy e add-on da aba Jogadores.':
+    'Say how many people will play and how long the tournament should last. The site builds the blinds using the chips and the rebuy and add-on rules from the Players tab.',
+  'Duração (horas)': 'Length (hours)',
+  'Minutos por nível': 'Minutes per level',
+  'Intervalo a cada (níveis)': 'Break every (levels)',
+  'Minutos de intervalo': 'Break minutes',
+  '⚙️ Gerar estrutura': '⚙️ Generate structure',
+  '~{n} rebuys': '~{n} rebuys',
+  '~{n} add-ons': '~{n} add-ons',
+  '{n} entradas': '{n} buy-ins',
+  'Fichas estimadas: <b>{chips}</b> ({detail}). Começa em <b>{first}</b> e chega a <b>{last}</b> no tempo pedido ({n} níveis, mais 3 de reserva).':
+    'Estimated chips: <b>{chips}</b> ({detail}). Starts at <b>{first}</b> and reaches <b>{last}</b> by the requested time ({n} levels, plus 3 spare).',
+  'Substituir a estrutura atual por uma nova com {n} níveis para {h}h de jogo, mais 3 de reserva{b}? O timer volta para o nível 1.':
+    'Replace the current structure with a new one with {n} levels for {h}h of play, plus 3 spare{b}? The timer goes back to level 1.',
+  ' e {k} intervalo(s)': ' and {k} break(s)',
+  'Gerar': 'Generate',
+
   /* ---------- Mesas e lugares ---------- */
   'Mesas e lugares': 'Tables and seats',
   'Quantidade de mesas': 'Number of tables',
