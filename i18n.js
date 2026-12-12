@@ -97,8 +97,6 @@ const EN = {
   '🔇 Som': '🔇 Sound',
   '⛶ Tela cheia': '⛶ Fullscreen',
   '⛶ Sair da tela cheia': '⛶ Exit fullscreen',
-  '🔔 Avisos': '🔔 Alerts',
-  '🔕 Avisos': '🔕 Alerts',
   '📡 Ao vivo': '📡 Live',
   '☕ Pausa': '☕ Break',
   'Último nível': 'Last level',
@@ -117,18 +115,6 @@ const EN = {
   'No pote': 'In pot',
   '(fora)': '(out)',
 
-  /* ---------- Avisos por notificação ---------- */
-  '⏳ Falta 1 minuto': '⏳ 1 minute left',
-  'Depois: {x}': 'Next: {x}',
-  '🔔 {level} começou': '🔔 {level} started',
-  '☕ Intervalo de {min} min': '☕ {min}-minute break',
-  'Este navegador não mostra notificações. No iPhone, primeiro adicione o app à Tela de Início (Compartilhar → Adicionar à Tela de Início) e ligue os avisos abrindo o app por lá.':
-    "This browser can't show notifications. On iPhone, first add the app to your Home Screen (Share → Add to Home Screen) and turn on alerts by opening the app from there.",
-  'As notificações estão bloqueadas para este site. Libere nas configurações do navegador (permissões do site → Notificações) e toque em "Avisos" de novo.':
-    'Notifications are blocked for this site. Allow them in your browser settings (site permissions → Notifications) and tap "Alerts" again.',
-  '🔔 Avisos ligados': '🔔 Alerts on',
-  'Você será avisado 1 minuto antes de o blind subir e quando o nível mudar.':
-    "You'll be alerted 1 minute before the blinds go up and when the level changes.",
 
   /* ---------- Blinds ---------- */
   'Estrutura de blinds': 'Blind structure',

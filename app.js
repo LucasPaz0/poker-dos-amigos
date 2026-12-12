@@ -47,7 +47,7 @@ function defaultSettings() {
 function defaultState() {
   return {
     settings: defaultSettings(),
-    prefs: { sound: true, shotClock: false, shotSecs: 30, notify: false },
+    prefs: { sound: true, shotClock: false, shotSecs: 30 },
     levels: defaultLevels(),
     timer: { level: 0, running: false, endAt: null, remainingMs: 15 * 60000 },
     players: [],
@@ -79,6 +79,7 @@ function load() {
       if (saved.dealer && !saved.dealers) s.dealers = { 1: saved.dealer };
       if (!s.dealers || typeof s.dealers !== 'object') s.dealers = {};
       delete s.dealer;
+      delete s.prefs.notify; // avisos por notificação (removidos)
       delete s.chipSet; // dados da calculadora de fichas (removida)
       delete s.chipCalc;
       return s;
@@ -186,6 +187,66 @@ function beep(times = 1, freq = 880, dur = 0.18) {
   }
 }
 
+/* Sons do timer: toques de sino (mais fáceis de perceber que o bipe).
+   - troca de blind: arpejo subindo (dó-mi-sol-dó), tocado duas vezes
+   - começo do intervalo: arpejo descendo, tocado duas vezes
+   - falta 1 minuto: dois toques curtos */
+let soundOut = null;
+function soundOutput() {
+  if (!soundOut) {
+    // Compressor: deixa o som mais alto sem distorcer quando as notas se somam
+    soundOut = audioCtx.createDynamicsCompressor();
+    soundOut.threshold.value = -18;
+    soundOut.knee.value = 12;
+    soundOut.ratio.value = 6;
+    soundOut.connect(audioCtx.destination);
+  }
+  return soundOut;
+}
+
+function bell(freq, t0, dur = 1.5, vol = 0.85) {
+  const master = audioCtx.createGain();
+  master.gain.setValueAtTime(0.0001, t0);
+  master.gain.exponentialRampToValueAtTime(vol, t0 + 0.008);
+  master.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  master.connect(soundOutput());
+  // Harmônicas de sino: a fundamental mais alguns parciais que somem mais rápido
+  [[1, 1], [2, 0.45], [3, 0.22], [4.16, 0.14]].forEach(([mult, amp]) => {
+    const osc = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    osc.type = 'sine';
+    osc.frequency.value = freq * mult;
+    g.gain.setValueAtTime(amp, t0);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur / mult);
+    osc.connect(g).connect(master);
+    osc.start(t0);
+    osc.stop(t0 + dur + 0.05);
+  });
+}
+
+const NOTES_UP = [523.25, 659.25, 783.99, 1046.5]; // dó, mi, sol, dó
+const NOTES_DOWN = [1046.5, 783.99, 659.25, 523.25];
+
+function playLevelSound(isBreak = false) {
+  if (!state.prefs.sound) return;
+  if (navigator.vibrate) navigator.vibrate([500, 150, 500, 150, 700]);
+  if (!audioCtx) return;
+  const notes = isBreak ? NOTES_DOWN : NOTES_UP;
+  const t = audioCtx.currentTime + 0.05;
+  for (let rep = 0; rep < 2; rep++) {
+    notes.forEach((f, i) => bell(f, t + rep * 1.25 + i * 0.16, i === notes.length - 1 ? 2 : 1.2));
+  }
+}
+
+function playWarnSound() {
+  if (!state.prefs.sound) return;
+  if (navigator.vibrate) navigator.vibrate([250, 120, 250]);
+  if (!audioCtx) return;
+  const t = audioCtx.currentTime + 0.05;
+  bell(880, t, 1, 0.65);
+  bell(880, t + 0.35, 1.3, 0.65);
+}
+
 /* ---------------- Manter tela ligada ---------------- */
 let wakeLock = null;
 async function setWakeLock(on) {
@@ -256,7 +317,6 @@ const addonEnabled = () => state.settings.addon > 0 || state.settings.chipsAddon
 
 /* ---------------- Timer ---------------- */
 let warnedLevel = -1;
-let seenLevel = null; // último nível visto, para notificar quando mudar
 
 function clampLevel() {
   if (T().level > state.levels.length - 1) {
@@ -297,11 +357,7 @@ function tick() {
     // Aviso de 1 minuto
     if (rem <= 60000 && rem > 0 && warnedLevel !== t.level && levelMs(t.level) > 60000) {
       warnedLevel = t.level;
-      beep(1, 660);
-      if (document.visibilityState !== 'visible') {
-        const nx = state.levels[t.level + 1];
-        if (nx) sendNotification(tr('⏳ Falta 1 minuto'), tr('Depois: {x}', { x: levelDesc(t.level + 1) }));
-      }
+      playWarnSound();
     }
     if (rem <= 0) {
       let changed = false;
@@ -318,27 +374,14 @@ function tick() {
         setWakeLock(false);
       }
       if (changed) {
-        beep(3, 1000);
+        playLevelSound(!!state.levels[t.level].isBreak);
         renderLevels(); renderPlayers();
       }
       save();
     }
   }
-  // Mudou de nível (aqui ou, na mesa ao vivo, no celular que transmite): avisa se o app está em segundo plano
-  if (seenLevel !== null && t.level > seenLevel && document.visibilityState !== 'visible') {
-    sendNotification(tr('🔔 {level} começou', { level: levelName(t.level) }), levelDesc(t.level));
-  }
-  seenLevel = t.level;
   renderTimer();
   tickShot();
-}
-
-// Descrição curta de um nível, para as notificações
-function levelDesc(i) {
-  const lv = state.levels[i];
-  if (!lv) return '';
-  if (lv.isBreak) return tr('☕ Intervalo de {min} min', { min: lv.min });
-  return `Blinds ${fmtNum(lv.sb)} / ${fmtNum(lv.bb)}${lv.ante ? ` · ante ${fmtNum(lv.ante)}` : ''}`;
 }
 
 function renderTimer() {
@@ -414,9 +457,6 @@ function renderToggles() {
   $('#soundBtn').classList.toggle('off', !state.prefs.sound);
   $('#fullscreenBtn').hidden = !fsSupported();
   $('#fullscreenBtn').textContent = tr(fsElement() ? '⛶ Sair da tela cheia' : '⛶ Tela cheia');
-  const notifOn = !!state.prefs.notify && notifPermission() === 'granted';
-  $('#notifyBtn').textContent = tr(notifOn ? '🔔 Avisos' : '🔕 Avisos');
-  $('#notifyBtn').classList.toggle('off', !notifOn);
   const tv = isTv();
   document.documentElement.classList.toggle('tv', tv);
   document.documentElement.classList.toggle('fs', !!fsElement() || tv);
@@ -425,47 +465,10 @@ function renderToggles() {
   $('#tvFsBtn').textContent = tr(fsElement() ? '⛶ Sair da tela cheia' : '⛶ Tela cheia');
 }
 
-/* ---------------- Avisos por notificação ----------------
-   Avisa 1 minuto antes de o blind subir e quando o nível muda, se o app estiver em segundo plano
-   (outro app aberto ou tela apagada). Depende do celular deixar o app rodando em segundo plano. */
-const notifPermission = () => ('Notification' in window ? Notification.permission : 'unsupported');
-
-async function sendNotification(title, body) {
-  if (!state.prefs.notify || notifPermission() !== 'granted') return;
-  const opts = {
-    body, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png',
-    tag: 'sushis-poker-blind', renotify: true, vibrate: [300, 120, 300],
-  };
-  try {
-    const reg = 'serviceWorker' in navigator && await navigator.serviceWorker.getRegistration();
-    if (reg) { await reg.showNotification(title, opts); return; }
-  } catch (e) { /* tenta do jeito simples abaixo */ }
-  try { new Notification(title, opts); } catch (e) { /* não suportado */ }
-}
-
-async function toggleNotify() {
-  if (state.prefs.notify && notifPermission() === 'granted') {
-    state.prefs.notify = false;
-    save(); renderToggles();
-    return;
-  }
-  if (notifPermission() === 'unsupported') {
-    return notify(tr('Este navegador não mostra notificações. No iPhone, primeiro adicione o app à Tela de Início (Compartilhar → Adicionar à Tela de Início) e ligue os avisos abrindo o app por lá.'));
-  }
-  let perm = notifPermission();
-  if (perm === 'default') perm = await Notification.requestPermission();
-  if (perm !== 'granted') {
-    return notify(tr('As notificações estão bloqueadas para este site. Libere nas configurações do navegador (permissões do site → Notificações) e toque em "Avisos" de novo.'));
-  }
-  state.prefs.notify = true;
-  save(); renderToggles();
-  sendNotification(tr('🔔 Avisos ligados'), tr('Você será avisado 1 minuto antes de o blind subir e quando o nível mudar.'));
-}
-$('#notifyBtn').addEventListener('click', toggleNotify);
 $('#soundBtn').addEventListener('click', () => {
   state.prefs.sound = !state.prefs.sound;
   save(); renderToggles();
-  if (state.prefs.sound) beep(1);
+  if (state.prefs.sound) playLevelSound(); // toca o som da troca de blind para conferir o volume
 });
 
 const fsSupported = () => !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
