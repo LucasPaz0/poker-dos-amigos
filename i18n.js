@@ -213,6 +213,35 @@ const EN = {
   'Cadastre pelo menos 2 jogadores para sortear.': 'Add at least 2 players to draw.',
   '🎲 Quem começa no botão': '🎲 Who starts on the button',
 
+  /* ---------- Mesas e lugares ---------- */
+  'Mesas e lugares': 'Tables and seats',
+  'Quantidade de mesas': 'Number of tables',
+  'Lugares por mesa': 'Seats per table',
+  'O sorteio divide os jogadores entre as mesas de forma equilibrada e define o lugar de cada um. Durante o torneio, o site avisa quando é hora de mudar alguém de mesa ou de juntar as mesas.':
+    "The draw splits the players evenly between the tables and sets each one's seat. During the tournament, the site tells you when it's time to move someone to another table or to merge tables.",
+  '🪑 Sortear mesas e lugares': '🪑 Draw tables and seats',
+  'Mesa {t} · Lugar {s}': 'Table {t} · Seat {s}',
+  'Lugar {s}': 'Seat {s}',
+  'M{t}': 'T{t}',
+  'Mesa {t}': 'Table {t}',
+  'Mesa': 'Table',
+  '{n} jogadores': '{n} players',
+  'São {n} jogadores para {t} mesa(s) de {s} lugares. Aumente a quantidade de mesas ou de lugares.':
+    'There are {n} players for {t} table(s) of {s} seats. Increase the number of tables or seats.',
+  'Sortear de novo as mesas e os lugares de todos os jogadores?': 'Draw the tables and seats again for all players?',
+  'Sortear': 'Draw',
+  '🪑 Sem mesa: {names}': '🪑 No table: {names}',
+  '🪑 {n} jogadores sem mesa': '🪑 {n} players without a table',
+  'Colocar nas mesas': 'Seat them',
+  '🏆 Hora da mesa final! Os {n} jogadores cabem numa mesa só.': "🏆 Final table time! The {n} players fit at a single table.",
+  '🔀 Hora de juntar mesas: os {n} jogadores cabem em {m} mesas.': '🔀 Time to merge tables: the {n} players fit at {m} tables.',
+  'Quebrar a Mesa {t}': 'Break Table {t}',
+  '⚖ Mesas desequilibradas: Mesa {a} com {na} e Mesa {b} com {nb} jogadores.': '⚖ Unbalanced tables: Table {a} has {na} and Table {b} has {nb} players.',
+  'Mover 1 jogador da Mesa {a} para a Mesa {b}': 'Move 1 player from Table {a} to Table {b}',
+  '🏆 Mesa final: Mesa {t}': '🏆 Final table: Table {t}',
+  '{name} → Mesa {t}, lugar {s}': '{name} → Table {t}, seat {s}',
+  'Mudanças de lugar:': 'Seat changes:',
+
   /* ---------- Acerto de contas ---------- */
   'Acerto de contas': 'Settle up',
   'Use no final do torneio: todos fazem o Pix do que pagaram para a chave do poker e depois os prêmios são enviados a cada vencedor.':

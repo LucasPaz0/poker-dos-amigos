@@ -39,6 +39,8 @@ function defaultSettings() {
     houseFee: 0,
     payouts: [50, 30, 20],
     pixKey: 'ce188bd1-fc70-4057-a5d4-e3e5129e06b2',
+    tables: 1, // quantidade de mesas
+    seatsPerTable: 9, // lugares em cada mesa
   };
 }
 
@@ -50,7 +52,7 @@ function defaultState() {
     timer: { level: 0, running: false, endAt: null, remainingMs: 15 * 60000 },
     players: [],
     outSeq: 0,
-    dealer: null, // jogador sorteado para começar no botão: { id, name }
+    dealers: {}, // quem começa no botão em cada mesa: { [mesa]: { id, name } }
     savedStructures: [],
     history: [],
   };
@@ -73,6 +75,10 @@ function load() {
       if (!Array.isArray(s.settings.payouts) || !s.settings.payouts.length) s.settings.payouts = [100];
       if (!Array.isArray(s.savedStructures)) s.savedStructures = [];
       if (!Array.isArray(s.history)) s.history = [];
+      // Versão antiga guardava um único sorteado do botão
+      if (saved.dealer && !saved.dealers) s.dealers = { 1: saved.dealer };
+      if (!s.dealers || typeof s.dealers !== 'object') s.dealers = {};
+      delete s.dealer;
       delete s.chipSet; // dados da calculadora de fichas (removida)
       delete s.chipCalc;
       return s;
@@ -384,9 +390,10 @@ function renderTimer() {
   setText(badge, status);
   badge.className = `status-badge ${cls}`;
 
-  const dealerOn = !!state.dealer && t.level === 0;
+  const dealerText = dealersText();
+  const dealerOn = !!dealerText && t.level === 0;
   $('#dealerBadge').hidden = !dealerOn;
-  if (dealerOn) setText($('#dealerBadge'), tr('🔘 Começa no botão: {name}', { name: state.dealer.name }));
+  if (dealerOn) setText($('#dealerBadge'), `${tr('🔘 Começa no botão:')} ${dealerText}`);
 
   setText($('#playBtn'), t.running ? tr('⏸ Pausar') : (rem < total && rem > 0 ? tr('▶ Continuar') : tr('▶ Iniciar')));
   $('#playBtn').classList.toggle('primary', !t.running);
@@ -627,9 +634,9 @@ const settingInputs = {
   currency: '#currency', buyin: '#valBuyin', rebuy: '#valRebuy', addon: '#valAddon',
   chipsBuyin: '#chipsBuyin', chipsRebuy: '#chipsRebuy', chipsAddon: '#chipsAddon',
   rebuyUntil: '#rebuyUntil', maxRebuys: '#maxRebuys', maxAddons: '#maxAddons',
-  houseFee: '#houseFee',
+  houseFee: '#houseFee', tables: '#tablesCount', seatsPerTable: '#seatsPerTable',
 };
-const intSettings = ['rebuyUntil', 'maxRebuys', 'maxAddons'];
+const intSettings = ['rebuyUntil', 'maxRebuys', 'maxAddons', 'tables', 'seatsPerTable'];
 
 function fillSettings() {
   for (const [key, sel] of Object.entries(settingInputs)) $(sel).value = state.settings[key];
@@ -644,6 +651,8 @@ for (const [key, sel] of Object.entries(settingInputs)) {
     else if (intSettings.includes(key)) v = int(el.value);
     else v = num(el.value);
     if (key === 'houseFee') v = Math.min(100, v);
+    if (key === 'tables') v = Math.min(20, Math.max(1, v));
+    if (key === 'seatsPerTable') v = Math.min(10, Math.max(2, v));
     state.settings[key] = v;
     save(); renderPlayers(); renderTimer();
   });
@@ -651,7 +660,8 @@ for (const [key, sel] of Object.entries(settingInputs)) {
 
 $('#resetSettingsBtn').addEventListener('click', async () => {
   if (!await ask(tr('Voltar moeda, valores, fichas, regras e premiação para o padrão? Os jogadores continuam, mas o pote é recalculado com os novos valores.'))) return;
-  state.settings = defaultSettings();
+  const { tables, seatsPerTable } = state.settings; // mesas não fazem parte dos valores
+  state.settings = { ...defaultSettings(), tables, seatsPerTable };
   fillSettings();
   save(); renderPlayers(); renderTimer();
 });
@@ -776,6 +786,7 @@ function renderPlayers() {
       <div>
         <div class="pname">${escapeHtml(p.name)}</div>
         <div class="ptotal">${tr('Pagou {v}', { v: fmtMoney(playerTotal(p)) })}</div>
+        ${seatLabel(p) ? `<div class="pseat">🪑 ${seatLabel(p)}</div>` : ''}
         ${info}
       </div>
       <div class="pactions">
@@ -806,18 +817,191 @@ function renderPlayers() {
   $('#playersTimer').textContent = `${t.alive} / ${state.players.length}`;
   renderAvgStack(t);
   renderPotRanking(t);
-  renderDealer();
+  renderTables();
 }
 
-/* ---------------- Sorteio de quem começa no botão ---------------- */
-function renderDealer() {
-  const alive = state.players.filter((p) => !p.out);
-  $('#dealerDraw').hidden = state.players.length < 2;
-  $('#drawDealerBtn').textContent = tr(state.dealer ? '🎲 Sortear de novo' : '🎲 Sortear quem começa no botão');
+/* ---------------- Mesas e lugares ----------------
+   Cada jogador pode ter p.table (mesa) e p.seat (lugar). Os eliminados guardam a mesa,
+   mas só os vivos contam para equilibrar as mesas. */
+const multiTable = () => state.settings.tables > 1;
+const alivePlayers = () => state.players.filter((p) => !p.out);
+const anySeated = () => alivePlayers().some((p) => p.table);
+
+function seatLabel(p) {
+  if (!p.table || !p.seat) return '';
+  return multiTable()
+    ? tr('Mesa {t} · Lugar {s}', { t: p.table, s: p.seat })
+    : tr('Lugar {s}', { s: p.seat });
+}
+
+// Jogadores vivos de cada mesa (Map mesa -> lista ordenada pelo lugar)
+function tableGroups() {
+  const g = new Map();
+  for (let n = 1; n <= state.settings.tables; n++) g.set(n, []);
+  alivePlayers().forEach((p) => { if (g.has(p.table)) g.get(p.table).push(p); });
+  g.forEach((list) => list.sort((a, b) => (a.seat || 99) - (b.seat || 99)));
+  return g;
+}
+const activeTables = () => [...tableGroups().entries()].filter(([, list]) => list.length);
+const unseated = () => alivePlayers().filter((p) => !p.table || p.table > state.settings.tables);
+
+// Primeiro lugar livre de uma mesa
+function freeSeat(table, ignore = null) {
+  const used = new Set(alivePlayers().filter((p) => p.table === table && p !== ignore).map((p) => p.seat));
+  for (let s = 1; s <= state.settings.seatsPerTable; s++) if (!used.has(s)) return s;
+  return used.size + 1;
+}
+// Mesa ativa com menos jogadores (sem contar uma mesa que está sendo quebrada)
+function smallestTable(exclude = null) {
+  const list = activeTables().filter(([t]) => t !== exclude);
+  const pool = list.length ? list : [...tableGroups().entries()].filter(([t]) => t !== exclude);
+  return pool.sort((a, b) => a[1].length - b[1].length || a[0] - b[0])[0][0];
+}
+
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = randomIndex(i + 1);
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+async function drawSeats() {
+  const alive = alivePlayers();
+  const { tables, seatsPerTable } = state.settings;
+  if (alive.length < 2) return notify(tr('Cadastre pelo menos 2 jogadores para sortear.'));
+  if (alive.length > tables * seatsPerTable) {
+    return notify(tr('São {n} jogadores para {t} mesa(s) de {s} lugares. Aumente a quantidade de mesas ou de lugares.', { n: alive.length, t: tables, s: seatsPerTable }));
+  }
+  if (anySeated() && !await ask(tr('Sortear de novo as mesas e os lugares de todos os jogadores?'), { okText: tr('Sortear') })) return;
+  // Embaralha e distribui um por mesa (as mesas ficam com a mesma quantidade, ±1);
+  // dentro de cada mesa, os lugares também são sorteados.
+  const groups = Array.from({ length: tables }, () => []);
+  shuffle(alive).forEach((p, i) => groups[i % tables].push(p));
+  groups.forEach((list, i) => {
+    const seats = shuffle(Array.from({ length: seatsPerTable }, (_, k) => k + 1));
+    list.forEach((p, k) => { p.table = i + 1; p.seat = seats[k]; });
+  });
+  state.dealers = {}; // lugares novos: o botão precisa ser sorteado de novo
+  save(); renderPlayers(); renderTimer();
+}
+
+// Avisos de mesa: jogador sem mesa, mesas desequilibradas, hora de quebrar uma mesa, mesa final
+function tableAlerts() {
+  const out = [];
+  if (!anySeated()) return out;
+  const loose = unseated();
+  if (loose.length) {
+    const text = loose.length > 4
+      ? tr('🪑 {n} jogadores sem mesa', { n: loose.length })
+      : tr('🪑 Sem mesa: {names}', { names: loose.map((p) => p.name).join(', ') });
+    out.push({ act: 'seat', text, btn: tr('Colocar nas mesas') });
+  }
+  if (!multiTable()) return out;
+  const active = activeTables();
+  const alive = alivePlayers().length;
+  if (active.length > 1 && alive <= state.settings.seatsPerTable * (active.length - 1)) {
+    const [t] = [...active].sort((a, b) => a[1].length - b[1].length || b[0] - a[0])[0];
+    out.push({
+      act: 'break', table: t,
+      text: active.length === 2
+        ? tr('🏆 Hora da mesa final! Os {n} jogadores cabem numa mesa só.', { n: alive })
+        : tr('🔀 Hora de juntar mesas: os {n} jogadores cabem em {m} mesas.', { n: alive, m: active.length - 1 }),
+      btn: tr('Quebrar a Mesa {t}', { t }),
+    });
+  } else if (active.length > 1) {
+    const sorted = [...active].sort((a, b) => b[1].length - a[1].length || a[0] - b[0]);
+    const [from, big] = sorted[0];
+    const [to, small] = sorted[sorted.length - 1];
+    if (big.length - small.length >= 2) {
+      out.push({
+        act: 'move', from, to,
+        text: tr('⚖ Mesas desequilibradas: Mesa {a} com {na} e Mesa {b} com {nb} jogadores.', { a: from, na: big.length, b: to, nb: small.length }),
+        btn: tr('Mover 1 jogador da Mesa {a} para a Mesa {b}', { a: from, b: to }),
+      });
+    }
+  } else if (active.length === 1 && alive > 1) {
+    out.push({ act: null, text: tr('🏆 Mesa final: Mesa {t}', { t: active[0][0] }) });
+  }
+  return out;
+}
+
+function renderTableAlerts(el, alerts) {
+  const html = alerts.map((a) => `<div class="table-alert">
+      <span>${escapeHtml(a.text)}</span>
+      ${a.act ? `<button class="btn small" data-tact="${a.act}" data-table="${a.table || ''}" data-from="${a.from || ''}" data-to="${a.to || ''}">${escapeHtml(a.btn)}</button>` : ''}
+    </div>`).join('');
+  if (el.innerHTML !== html) el.innerHTML = html;
+}
+
+function renderTables() {
+  const alive = alivePlayers();
+  $('#tablesCard').hidden = state.players.length < 2;
+  $('#drawSeatsBtn').disabled = alive.length < 2;
   $('#drawDealerBtn').disabled = alive.length < 2;
-  $('#dealerResult').innerHTML = state.dealer
-    ? `${tr('🔘 Começa no botão:')} <b>${escapeHtml(state.dealer.name)}</b>`
-    : '';
+  $('#drawDealerBtn').textContent = tr(dealersText() ? '🎲 Sortear de novo' : '🎲 Sortear quem começa no botão');
+
+  const alerts = tableAlerts();
+  renderTableAlerts($('#tableAlertsCard'), alerts);
+  renderTableAlerts($('#tableAlertsTimer'), alerts);
+
+  // Lista das mesas com os lugares
+  if (!anySeated()) {
+    $('#tablesList').innerHTML = '';
+  } else {
+    $('#tablesList').innerHTML = [...tableGroups().entries()].filter(([, list]) => list.length).map(([t, list]) => {
+      const d = state.dealers[t];
+      return `<div class="table-box">
+        <h4>${multiTable() ? tr('Mesa {t}', { t }) : tr('Mesa')} <span class="muted">· ${tr('{n} jogadores', { n: list.length })}</span></h4>
+        <ul>${list.map((p) => `<li><span class="seatno">${p.seat}</span> ${escapeHtml(p.name)}${d && d.id === p.id ? ' 🔘' : ''}</li>`).join('')}</ul>
+      </div>`;
+    }).join('');
+  }
+  const text = dealersText();
+  $('#dealerResult').innerHTML = text ? `${tr('🔘 Começa no botão:')} <b>${escapeHtml(text)}</b>` : '';
+}
+
+// Ações dos avisos (na aba Jogadores e na tela do timer)
+document.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-tact]');
+  if (!btn || sync.mode === 'viewer') return;
+  const act = btn.dataset.tact;
+  const moves = [];
+  const moveTo = (p, t) => { p.table = t; p.seat = freeSeat(t, p); moves.push(tr('{name} → Mesa {t}, lugar {s}', { name: p.name, t, s: p.seat })); };
+  if (act === 'seat') unseated().forEach((p) => moveTo(p, smallestTable()));
+  if (act === 'move') {
+    const from = +btn.dataset.from;
+    const cands = alivePlayers().filter((p) => p.table === from && state.dealers[from]?.id !== p.id);
+    const list = cands.length ? cands : alivePlayers().filter((p) => p.table === from);
+    if (list.length) moveTo(list[randomIndex(list.length)], +btn.dataset.to);
+  }
+  if (act === 'break') {
+    const t = +btn.dataset.table;
+    alivePlayers().filter((p) => p.table === t).forEach((p) => moveTo(p, smallestTable(t)));
+    delete state.dealers[t];
+  }
+  if (!moves.length) return;
+  save(); renderPlayers();
+  notify(`${tr('Mudanças de lugar:')}\n${moves.join('\n')}`);
+});
+$('#drawSeatsBtn').addEventListener('click', drawSeats);
+
+/* ---------------- Sorteio de quem começa no botão ---------------- */
+// Texto com quem começa no botão (uma pessoa, ou uma por mesa)
+function dealersText() {
+  const entries = Object.entries(state.dealers || {}).filter(([, d]) => d)
+    .sort((a, b) => a[0] - b[0]);
+  if (!entries.length) return '';
+  if (!multiTable() || entries.length === 1 && !anySeated()) return entries[0][1].name;
+  return entries.map(([t, d]) => `${tr('Mesa {t}', { t })}: ${d.name}`).join(' · ');
+}
+
+// Grupos para o sorteio do botão: cada mesa (com mais de uma mesa e lugares sorteados) ou todos juntos
+function dealerGroups() {
+  if (multiTable() && anySeated()) return activeTables();
+  const alive = alivePlayers();
+  return alive.length >= 2 ? [[1, alive]] : [];
 }
 
 // Número aleatório justo (crypto) entre 0 e n-1
@@ -831,9 +1015,10 @@ function randomIndex(n) {
 let drawing = false;
 async function drawDealer() {
   if (drawing) return;
-  const alive = state.players.filter((p) => !p.out);
-  if (alive.length < 2) return notify(tr('Cadastre pelo menos 2 jogadores para sortear.'));
-  const winner = alive[randomIndex(alive.length)];
+  const groups = dealerGroups();
+  if (!groups.length) return notify(tr('Cadastre pelo menos 2 jogadores para sortear.'));
+  const winners = groups.map(([t, list]) => [t, list[randomIndex(list.length)]]);
+  const perTable = groups.length > 1 || multiTable();
 
   // Animação: os nomes vão passando cada vez mais devagar até parar no sorteado
   drawing = true;
@@ -842,20 +1027,25 @@ async function drawDealer() {
   $('#drawOk').hidden = true;
   nameEl.classList.remove('done');
   modal.hidden = false;
-  const steps = 18 + randomIndex(alive.length);
-  let i = randomIndex(alive.length);
+  nameEl.classList.toggle('multi', perTable);
+  // Com várias mesas, uma linha por mesa: "Mesa 1  Nome"
+  const show = (names) => {
+    if (!perTable) { nameEl.textContent = names[0]; return; }
+    nameEl.innerHTML = names.map((n, k) => `<div class="draw-line"><span>${tr('Mesa {t}', { t: groups[k][0] })}</span><b>${escapeHtml(n)}</b></div>`).join('');
+  };
+  const steps = 18 + randomIndex(6);
   for (let k = 0; k < steps; k++) {
-    nameEl.textContent = alive[i % alive.length].name;
-    i++;
+    show(groups.map(([, list]) => list[randomIndex(list.length)].name));
     if (state.prefs.sound) beep(1, 520, 0.03);
     await new Promise((r) => setTimeout(r, 50 + k * k * 0.9));
   }
-  nameEl.textContent = winner.name;
+  show(winners.map(([, p]) => p.name));
   nameEl.classList.add('done');
   if (state.prefs.sound) beep(2, 1000);
 
-  state.dealer = { id: winner.id, name: winner.name };
-  save(); renderDealer(); renderTimer();
+  state.dealers = {};
+  winners.forEach(([t, p]) => { state.dealers[t] = { id: p.id, name: p.name }; });
+  save(); renderTables(); renderTimer();
   drawing = false;
   $('#drawOk').hidden = false;
   $('#drawOk').focus();
@@ -878,7 +1068,7 @@ function renderPotRanking(t = totals()) {
     const rank = ord(pos);
     return `<tr class="${p.out ? 'out' : ''}">
       <td class="c rank">${rank}</td>
-      <td class="pname-cell">${escapeHtml(p.name)}${p.out ? ` <span class="muted">${tr('(fora)')}</span>` : ''}</td>
+      <td class="pname-cell">${escapeHtml(p.name)}${multiTable() && p.table ? ` <span class="ttag">${tr('M{t}', { t: p.table })}</span>` : ''}${p.out ? ` <span class="muted">${tr('(fora)')}</span>` : ''}</td>
       <td class="c">${p.buyins}</td>
       <td class="c">${p.rebuys}</td>
       <td class="c">${p.addons}</td>
@@ -954,7 +1144,7 @@ $('#playersList').addEventListener('click', async (e) => {
   if (act === 'del') {
     if (!await ask(tr('Remover {name}?', { name: p.name }))) return;
     state.players = state.players.filter((x) => x !== p);
-    if (state.dealer && state.dealer.id === p.id) state.dealer = null;
+    for (const k of Object.keys(state.dealers)) if (state.dealers[k]?.id === p.id) delete state.dealers[k];
   }
   // Rebuy traz o jogador eliminado de volta ao jogo
   if (act === 'inc' && f === 'rebuys' && p.out) setOut(p, false);
@@ -1006,7 +1196,7 @@ $('#newTournamentBtn').addEventListener('click', async () => {
   if (has) state.history.unshift(buildHistoryEntry());
   state.players = [];
   state.outSeq = 0;
-  state.dealer = null;
+  state.dealers = {};
   state.timer = { level: 0, running: false, endAt: null, remainingMs: levelMs(0) };
   warnedLevel = -1;
   setWakeLock(false);
@@ -1059,7 +1249,7 @@ $('#clearHistoryBtn').addEventListener('click', async () => {
    O código carrega os próprios dados (comprimidos), então não precisa de internet nem servidor.
    Formato: "BT1" + dados comprimidos em base64 (ou "BT0" + sem compressão, em navegadores antigos). */
 const SETTING_KEYS = ['currency', 'buyin', 'rebuy', 'addon', 'chipsBuyin', 'chipsRebuy', 'chipsAddon',
-  'rebuyUntil', 'maxRebuys', 'maxAddons', 'houseFee', 'payouts', 'pixKey'];
+  'rebuyUntil', 'maxRebuys', 'maxAddons', 'houseFee', 'payouts', 'pixKey', 'tables', 'seatsPerTable'];
 const packLevels = (levels) => levels.map((l) => (l.isBreak ? [l.min] : [l.sb, l.bb, l.ante, l.min]));
 const unpackLevels = (arr) => arr.map((a) => (a.length === 1
   ? { isBreak: true, sb: 0, bb: 0, ante: 0, min: num(a[0]) || 10 }
@@ -1393,7 +1583,7 @@ async function liveApi(method, body, query = '') {
 function snapshot() {
   const s = JSON.parse(JSON.stringify({
     levels: state.levels, settings: state.settings, timer: state.timer,
-    players: state.players, outSeq: state.outSeq, dealer: state.dealer,
+    players: state.players, outSeq: state.outSeq, dealers: state.dealers,
   }));
   if (s.timer.running && s.timer.endAt) s.timer.endAt += clockOffset; // para o relógio do servidor
   return s;
@@ -1492,7 +1682,7 @@ function applyRemote(j) {
   state.settings = { ...defaultSettings(), ...s.settings };
   state.players = Array.isArray(s.players) ? s.players : [];
   state.outSeq = s.outSeq || 0;
-  state.dealer = s.dealer || null;
+  state.dealers = s.dealers || (s.dealer ? { 1: s.dealer } : {});
   const t = { ...defaultState().timer, ...s.timer };
   if (t.running && t.endAt) t.endAt -= clockOffset; // para o relógio deste aparelho
   state.timer = t;

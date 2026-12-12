@@ -54,6 +54,7 @@
       <div class="info-line" id="infoLine"></div>
       <div class="status-badge" id="rebuyStatus" hidden></div>
       <div class="status-badge dealer" id="dealerBadge" hidden></div>
+      <div class="table-alerts" id="tableAlertsTimer"></div>
 
       <div class="controls">
         <button class="btn" id="prevBtn" title="Nível anterior">⏮</button>
@@ -202,10 +203,22 @@
         </form>
         <div id="playersList" class="players"></div>
         <p class="empty" id="playersEmpty">Nenhum jogador ainda.</p>
-        <div class="dealer-draw" id="dealerDraw" hidden>
-          <button class="btn" id="drawDealerBtn">🎲 Sortear quem começa no botão</button>
-          <p class="dealer-result" id="dealerResult"></p>
+      </div>
+
+      <div class="card" id="tablesCard" hidden>
+        <h2>Mesas e lugares</h2>
+        <div class="grid-settings">
+          <label>Quantidade de mesas <input type="number" id="tablesCount" min="1" max="20" step="1" inputmode="numeric"></label>
+          <label>Lugares por mesa <input type="number" id="seatsPerTable" min="2" max="10" step="1" inputmode="numeric"></label>
         </div>
+        <p class="hint">O sorteio divide os jogadores entre as mesas de forma equilibrada e define o lugar de cada um. Durante o torneio, o site avisa quando é hora de mudar alguém de mesa ou de juntar as mesas.</p>
+        <div class="row wrap center">
+          <button class="btn" id="drawSeatsBtn">🪑 Sortear mesas e lugares</button>
+          <button class="btn" id="drawDealerBtn">🎲 Sortear quem começa no botão</button>
+        </div>
+        <div class="table-alerts" id="tableAlertsCard"></div>
+        <div class="tables-list" id="tablesList"></div>
+        <p class="dealer-result" id="dealerResult"></p>
       </div>
 
       <div class="card" id="resultsCard" hidden>
