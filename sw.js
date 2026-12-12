@@ -1,10 +1,11 @@
 // Service worker: guarda os arquivos do app para funcionar offline.
 // Ao mudar qualquer arquivo do app, aumente a versão abaixo para os celulares baixarem a nova versão.
-const CACHE = 'poker-dos-amigos-v26';
+const CACHE = 'poker-dos-amigos-v27';
 const ASSETS = [
   './',
   './index.html',
   './styles.css',
+  './migrate.js',
   './i18n.js',
   './app.js',
   './manifest.json',
