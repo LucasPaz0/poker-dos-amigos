@@ -19,7 +19,6 @@ Blind timer and tournament manager for the **Poker dos Amigos** table: a website
 - **Who put the most in the pot** table on the timer screen
 - **Multiple tables**: draw tables and seats, draw the button per table, and alerts to balance or merge tables
 - **Pot and payouts** with a house fee and a percentage per place
-- **Settle-up** at the end of the tournament, with a Pix QR code (no fixed amount)
 - **Live table**: one phone broadcasts and the others follow with a code or QR code, plus a **TV mode**
 - **History** of tournaments, saved structures and backup by code
 - **Portuguese and English** (PT/EN buttons)
@@ -73,7 +72,6 @@ Timer de blinds e controle de torneio da mesa **Poker dos Amigos**: site e app i
 - Tabela **"Quem mais colocou no pote"** na tela do timer
 - **Várias mesas**: sorteio de mesas e lugares, sorteio do botão por mesa e avisos para equilibrar ou juntar mesas
 - **Pote e premiação** com taxa da casa e porcentagem por lugar
-- **Acerto de contas** no fim do torneio, com QR Code Pix (sem valor definido)
 - **Mesa ao vivo**: um celular transmite e os outros acompanham pelo código ou QR Code, além do **modo TV**
 - **Histórico** de torneios, estruturas salvas e backup por código
 - **Português e inglês** (botões PT/EN)

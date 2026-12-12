@@ -38,7 +38,6 @@ function defaultSettings() {
     rebuyUntil: 6, maxRebuys: 0, maxAddons: 1,
     houseFee: 0,
     payouts: [50, 30, 20],
-    pixKey: 'ce188bd1-fc70-4057-a5d4-e3e5129e06b2',
     tables: 1, // quantidade de mesas
     seatsPerTable: 9, // lugares em cada mesa
   };
@@ -80,6 +79,8 @@ function load() {
       if (!s.dealers || typeof s.dealers !== 'object') s.dealers = {};
       delete s.dealer;
       delete s.prefs.notify; // avisos por notificação (removidos)
+      delete s.settings.pixKey; // acerto de contas com Pix (removido)
+      (s.players || []).forEach((p) => { delete p.pixPaid; delete p.prizeSent; });
       delete s.chipSet; // dados da calculadora de fichas (removida)
       delete s.chipCalc;
       return s;
@@ -1307,9 +1308,7 @@ $('#playersList').addEventListener('click', async (e) => {
   if (act === 'out' && p.out && aliveBefore === 2 && alive.length === 1) {
     if (T().running) pause();
     beep(3, 1200);
-    const open = await ask(tr('🏆 {name} venceu o torneio! Prêmio: {prize}', { name: alive[0].name, prize: fmtMoney(prizeFor(1, prizePool())) }),
-      { okText: tr('💰 Acerto de contas'), cancelText: tr('Fechar') });
-    if (open) openSettle();
+    notify(tr('🏆 {name} venceu o torneio! Prêmio: {prize}', { name: alive[0].name, prize: fmtMoney(prizeFor(1, prizePool())) }));
   }
 });
 
@@ -1401,7 +1400,8 @@ $('#clearHistoryBtn').addEventListener('click', async () => {
    O código carrega os próprios dados (comprimidos), então não precisa de internet nem servidor.
    Formato: "BT1" + dados comprimidos em base64 (ou "BT0" + sem compressão, em navegadores antigos). */
 const SETTING_KEYS = ['currency', 'buyin', 'rebuy', 'addon', 'chipsBuyin', 'chipsRebuy', 'chipsAddon',
-  'rebuyUntil', 'maxRebuys', 'maxAddons', 'houseFee', 'payouts', 'pixKey', 'tables', 'seatsPerTable'];
+  'rebuyUntil', 'maxRebuys', 'maxAddons', 'houseFee', 'payouts', null, 'tables', 'seatsPerTable'];
+// (null = posição da antiga chave Pix, mantida vazia para os códigos já gerados continuarem valendo)
 const packLevels = (levels) => levels.map((l) => (l.isBreak ? [l.min] : [l.sb, l.bb, l.ante, l.min]));
 const unpackLevels = (arr) => arr.map((a) => (a.length === 1
   ? { isBreak: true, sb: 0, bb: 0, ante: 0, min: num(a[0]) || 10 }
@@ -1424,7 +1424,7 @@ async function makeCode(includeHistory) {
   const data = {
     v: 1,
     l: packLevels(state.levels),
-    s: SETTING_KEYS.map((k) => state.settings[k]),
+    s: SETTING_KEYS.map((k) => (k ? state.settings[k] : null)),
     ss: state.savedStructures.map((s) => [s.name, packLevels(s.levels)]),
   };
   if (includeHistory) data.h = state.history;
@@ -1483,7 +1483,7 @@ $('#importBtn').addEventListener('click', async () => {
     : 'Importar este código? A estrutura de blinds, os valores e as estruturas salvas deste aparelho serão substituídos. Os jogadores do torneio atual continuam.';
   if (!await ask(tr(importMsg))) return;
   const settings = defaultSettings();
-  SETTING_KEYS.forEach((k, i) => { if (data.s && data.s[i] !== undefined && data.s[i] !== null) settings[k] = data.s[i]; });
+  SETTING_KEYS.forEach((k, i) => { if (k && data.s && data.s[i] !== undefined && data.s[i] !== null) settings[k] = data.s[i]; });
   if (!CURRENCIES.includes(settings.currency)) settings.currency = 'R$';
   if (!Array.isArray(settings.payouts) || !settings.payouts.length) settings.payouts = [100];
   state.settings = settings;
@@ -1496,102 +1496,7 @@ $('#importBtn').addEventListener('click', async () => {
   notify(tr('Código importado!'));
 });
 
-/* ---------------- Pix (código "copia e cola" / QR) ----------------
-   Padrão BR Code do Banco Central, Pix estático sem valor definido. */
-const emv = (id, value) => id + String(value.length).padStart(2, '0') + value;
-const asciiUpper = (s, max) => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '')
-  .replace(/[^A-Za-z0-9 ]/g, '').toUpperCase().trim().slice(0, max);
-
-function crc16(str) {
-  let crc = 0xFFFF;
-  for (let i = 0; i < str.length; i++) {
-    crc ^= str.charCodeAt(i) << 8;
-    for (let b = 0; b < 8; b++) crc = (crc & 0x8000) ? ((crc << 1) ^ 0x1021) & 0xFFFF : (crc << 1) & 0xFFFF;
-  }
-  return crc.toString(16).toUpperCase().padStart(4, '0');
-}
-
-function pixPayload(key, name = 'POKER DOS AMIGOS', city = 'BRASIL', { staticFlag = true } = {}) {
-  const p = emv('00', '01')
-    + (staticFlag ? emv('01', '11') : '')
-    + emv('26', emv('00', 'br.gov.bcb.pix') + emv('01', key.trim()))
-    + emv('52', '0000')
-    + emv('53', '986')
-    + emv('58', 'BR')
-    + emv('59', name)
-    + emv('60', city)
-    + emv('62', emv('05', '***'))
-    + '6304';
-  return p + crc16(p);
-}
-const pokerPix = () => pixPayload(state.settings.pixKey, asciiUpper('Poker dos Amigos', 25), 'BRASIL');
-
-/* ---------------- Acerto de contas ---------------- */
-function openSettle() {
-  $('#pixKeyInput').value = state.settings.pixKey;
-  renderSettle();
-  $('#settleSheet').hidden = false;
-  document.body.classList.add('no-scroll');
-}
-function closeSettle() {
-  $('#settleSheet').hidden = true;
-  document.body.classList.remove('no-scroll');
-}
-
-function renderSettle() {
-  const t = totals();
-  const pool = prizePool(t);
-  const places = placings();
-  const alive = state.players.filter((p) => !p.out);
-
-  // Aviso se o torneio ainda não acabou
-  const warn = $('#settleWarning');
-  if (!state.players.length) { warn.hidden = false; warn.textContent = tr('Nenhum jogador cadastrado ainda.'); }
-  else if (alive.length > 1) { warn.hidden = false; warn.textContent = tr('⚠ O torneio ainda não terminou ({n} jogadores em jogo). Os prêmios abaixo podem mudar.', { n: alive.length }); }
-  else warn.hidden = true;
-
-  // QR Code + chave
-  const key = state.settings.pixKey.trim();
-  $('#pixKeyShow').textContent = key || tr('(nenhuma chave definida)');
-  const qrBox = $('#pixQr');
-  if (key && typeof qrcode === 'function') {
-    const qr = qrcode(0, 'M');
-    qr.addData(pokerPix());
-    qr.make();
-    qrBox.innerHTML = qr.createSvgTag(5, 3);
-  } else qrBox.innerHTML = '';
-
-  // 1. Quem paga quanto
-  const paidCount = state.players.filter((p) => p.pixPaid).length;
-  const paidSum = state.players.filter((p) => p.pixPaid).reduce((a, p) => a + playerTotal(p), 0);
-  $('#settlePayList').innerHTML = state.players.map((p) => `
-    <label class="settle-row${p.pixPaid ? ' done' : ''}">
-      <input type="checkbox" data-pay="${p.id}"${p.pixPaid ? ' checked' : ''}>
-      <span class="sname">${escapeHtml(p.name)}</span>
-      <span class="sval">${fmtMoney(playerTotal(p))}</span>
-    </label>`).join('');
-  $('#settlePayTotal').innerHTML = tr('Recebido: <b>{paid}</b> de {pot} · {n}/{total} pagaram', { paid: fmtMoney(paidSum), pot: fmtMoney(t.pot), n: paidCount, total: state.players.length });
-
-  // 2. Prêmios
-  const winners = state.players
-    .filter((p) => places.has(p.id) && prizeFor(places.get(p.id), pool) > 0)
-    .sort((a, b) => places.get(a.id) - places.get(b.id));
-  const pending = state.settings.payouts.length - winners.length;
-  let html = winners.map((p) => {
-    const place = places.get(p.id);
-    return `<label class="settle-row${p.prizeSent ? ' done' : ''}">
-      <input type="checkbox" data-sent="${p.id}"${p.prizeSent ? ' checked' : ''}>
-      <span class="sname">${place === 1 ? '🏆' : ord(place)} ${escapeHtml(p.name)}</span>
-      <span class="sval">${fmtMoney(prizeFor(place, pool))}</span>
-    </label>`;
-  }).join('');
-  if (pending > 0 && alive.length > 1) html += `<p class="hint">${tr('{n} prêmio(s) ainda sem dono: são definidos quando os jogadores forem eliminados.', { n: pending })}</p>`;
-  $('#settlePrizeList').innerHTML = html || `<p class="hint">${tr('Nenhum prêmio definido ainda.')}</p>`;
-  const sent = winners.filter((p) => p.prizeSent).reduce((a, p) => a + prizeFor(places.get(p.id), pool), 0);
-  const fee = t.pot - pool;
-  $('#settlePrizeTotal').innerHTML = tr('Enviado: <b>{sent}</b> de {pool}', { sent: fmtMoney(sent), pool: fmtMoney(pool) }) + (fee > 0 ? tr(' · taxa da casa: {fee}', { fee: fmtMoney(fee) }) : '');
-}
-
+/* ---------------- Copiar texto (links da mesa ao vivo) ---------------- */
 async function copyText(text, btn, label) {
   let ok = false;
   try { await navigator.clipboard.writeText(text); ok = true; } catch (e) {
@@ -1604,26 +1509,6 @@ async function copyText(text, btn, label) {
   setTimeout(() => { btn.textContent = tr(label); }, 2000);
 }
 
-$('#openSettleBtn').addEventListener('click', openSettle);
-$('#closeSettleBtn').addEventListener('click', closeSettle);
-$('#settleSheet').addEventListener('click', (e) => { if (e.target.id === 'settleSheet') closeSettle(); });
-$('#copyPixKeyBtn').addEventListener('click', (e) => copyText(state.settings.pixKey.trim(), e.currentTarget, '📋 Copiar chave'));
-$('#copyPixCodeBtn').addEventListener('click', (e) => copyText(pokerPix(), e.currentTarget, '📋 Pix copia e cola'));
-$('#pixKeyInput').addEventListener('change', (e) => {
-  state.settings.pixKey = e.target.value.trim();
-  save(); renderSettle();
-});
-$('#settleSheet').addEventListener('change', (e) => {
-  const box = e.target.closest('[data-pay], [data-sent]');
-  if (!box) return;
-  if (sync.mode === 'viewer') { renderSettle(); return; }
-  const p = state.players.find((x) => x.id === (box.dataset.pay || box.dataset.sent));
-  if (!p) return;
-  if (box.dataset.pay) p.pixPaid = box.checked;
-  else p.prizeSent = box.checked;
-  save(); renderSettle();
-});
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#settleSheet').hidden) closeSettle(); });
 
 /* ---------------- Ranking de mãos ---------------- */
 const HANDS = [
@@ -1870,7 +1755,6 @@ function renderAll() {
   renderToggles();
   renderShotSettings();
   renderTimer();
-  if (!$('#settleSheet').hidden) renderSettle();
 }
 
 function renderLiveStatus() {

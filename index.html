@@ -243,12 +243,6 @@
         <div id="resultsList" class="results"></div>
       </div>
 
-      <div class="card settle-card">
-        <h2>Acerto de contas</h2>
-        <p class="hint">Use no final do torneio: todos fazem o Pix do que pagaram para a chave do poker e depois os prêmios são enviados a cada vencedor.</p>
-        <button class="btn primary viewer-ok" id="openSettleBtn">💰 Abrir acerto de contas</button>
-      </div>
-
       <div class="row center">
         <button class="btn danger-outline" id="newTournamentBtn">Novo torneio</button>
       </div>
@@ -308,45 +302,6 @@
       </div>
     </section>
   </main>
-
-  <div class="sheet" id="settleSheet" hidden>
-    <div class="sheet-box" role="dialog" aria-modal="true" aria-labelledby="settleTitle">
-      <div class="sheet-head">
-        <h2 id="settleTitle">💰 Acerto de contas</h2>
-        <button class="btn icon" id="closeSettleBtn" title="Fechar">✕</button>
-      </div>
-      <div class="settle-warning" id="settleWarning" hidden></div>
-
-      <section class="settle-step">
-        <h3>1. Todos fazem o Pix do que pagaram</h3>
-        <div class="pix-box">
-          <div class="qr" id="pixQr"></div>
-          <div class="pix-info">
-            <span class="lbl">Chave Pix do poker</span>
-            <div class="pix-key" id="pixKeyShow"></div>
-            <div class="row wrap">
-              <button class="btn small" id="copyPixKeyBtn">📋 Copiar chave</button>
-              <button class="btn small" id="copyPixCodeBtn">📋 Pix copia e cola</button>
-            </div>
-            <p class="hint">O QR Code não tem valor definido: cada um digita o próprio valor no app do banco.</p>
-          </div>
-        </div>
-        <div id="settlePayList" class="settle-list"></div>
-        <div class="settle-total" id="settlePayTotal"></div>
-      </section>
-
-      <section class="settle-step">
-        <h3>2. Prêmios a enviar</h3>
-        <div id="settlePrizeList" class="settle-list"></div>
-        <div class="settle-total" id="settlePrizeTotal"></div>
-      </section>
-
-      <details class="settle-config">
-        <summary>Alterar chave Pix</summary>
-        <label>Chave Pix <input type="text" id="pixKeyInput" autocomplete="off" spellcheck="false"></label>
-      </details>
-    </div>
-  </div>
 
   <div class="sheet" id="liveSheet" hidden>
     <div class="sheet-box" role="dialog" aria-modal="true" aria-labelledby="liveTitle">

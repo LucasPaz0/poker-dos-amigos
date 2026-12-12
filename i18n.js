@@ -250,31 +250,7 @@ const EN = {
   '{name} → Mesa {t}, lugar {s}': '{name} → Table {t}, seat {s}',
   'Mudanças de lugar:': 'Seat changes:',
 
-  /* ---------- Acerto de contas ---------- */
-  'Acerto de contas': 'Settle up',
-  'Use no final do torneio: todos fazem o Pix do que pagaram para a chave do poker e depois os prêmios são enviados a cada vencedor.':
-    'Use it at the end of the tournament: everyone sends a Pix for what they paid to the poker key, then the prizes are sent to each winner.',
-  '💰 Abrir acerto de contas': '💰 Open settle-up',
-  '💰 Acerto de contas': '💰 Settle up',
-  '1. Todos fazem o Pix do que pagaram': '1. Everyone sends a Pix for what they paid',
-  'Chave Pix do poker': 'Poker Pix key',
-  '📋 Copiar chave': '📋 Copy key',
-  '📋 Pix copia e cola': '📋 Copy Pix code',
-  'O QR Code não tem valor definido: cada um digita o próprio valor no app do banco.':
-    "The QR code has no fixed amount: everyone types their own amount in their bank's app.",
-  '2. Prêmios a enviar': '2. Prizes to send',
-  'Alterar chave Pix': 'Change Pix key',
-  'Chave Pix': 'Pix key',
-  'Nenhum jogador cadastrado ainda.': 'No players added yet.',
-  '⚠ O torneio ainda não terminou ({n} jogadores em jogo). Os prêmios abaixo podem mudar.':
-    "⚠ The tournament isn't over yet ({n} players still in). The prizes below may change.",
-  '(nenhuma chave definida)': '(no key set)',
-  'Recebido: <b>{paid}</b> de {pot} · {n}/{total} pagaram': 'Received: <b>{paid}</b> of {pot} · {n}/{total} paid',
-  '{n} prêmio(s) ainda sem dono: são definidos quando os jogadores forem eliminados.':
-    '{n} prize(s) not decided yet: they are set as players are eliminated.',
-  'Nenhum prêmio definido ainda.': 'No prizes decided yet.',
-  'Enviado: <b>{sent}</b> de {pool}': 'Sent: <b>{sent}</b> of {pool}',
-  ' · taxa da casa: {fee}': ' · house fee: {fee}',
+  /* ---------- Copiar ---------- */
   '✔ Copiado!': '✔ Copied!',
   'Não consegui copiar': "Couldn't copy",
 
