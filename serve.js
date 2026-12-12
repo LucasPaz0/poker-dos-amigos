@@ -7,7 +7,7 @@ const PORT = process.env.PORT || 8080;
 const ROOT = __dirname;
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript',
-  '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.webp': 'image/webp',
+  '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.mp3': 'audio/mpeg',
 };
 
 // A mesma API da Vercel (api/mesa.js), rodando aqui com o banco em memória

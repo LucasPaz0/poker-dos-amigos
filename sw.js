@@ -1,6 +1,6 @@
 // Service worker: guarda os arquivos do app para funcionar offline.
 // Ao mudar qualquer arquivo do app, aumente a versão abaixo para os celulares baixarem a nova versão.
-const CACHE = 'sushis-poker-v23';
+const CACHE = 'sushis-poker-v24';
 const ASSETS = [
   './',
   './index.html',
@@ -15,6 +15,7 @@ const ASSETS = [
   './img/logo.webp',
   './img/logo-128.png',
   './vendor/qrcode.js',
+  './sounds/troca-blind.mp3',
 ];
 
 self.addEventListener('install', (e) => {

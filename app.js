@@ -165,6 +165,7 @@ function unlockAudio() {
     if (Ctx) audioCtx = new Ctx();
   }
   if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+  loadLevelSound();
 }
 document.addEventListener('pointerdown', unlockAudio);
 
@@ -227,10 +228,36 @@ function bell(freq, t0, dur = 1.5, vol = 0.85) {
 const NOTES_UP = [523.25, 659.25, 783.99, 1046.5]; // dó, mi, sol, dó
 const NOTES_DOWN = [1046.5, 783.99, 659.25, 523.25];
 
-function playLevelSound(isBreak = false) {
+// Áudio da troca de blind (sino de abertura de luta). Se não carregar, toca o sino sintetizado.
+const LEVEL_SOUND_URL = 'sounds/troca-blind.mp3';
+let levelBuffer = null;
+let levelLoading = null;
+function loadLevelSound() {
+  if (levelBuffer || !audioCtx) return Promise.resolve();
+  if (!levelLoading) {
+    levelLoading = fetch(LEVEL_SOUND_URL)
+      .then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+      .then((data) => new Promise((ok, fail) => audioCtx.decodeAudioData(data, ok, fail)))
+      .then((buf) => { levelBuffer = buf; })
+      .catch(() => { levelLoading = null; }); // tenta de novo na próxima vez
+  }
+  return levelLoading;
+}
+
+async function playLevelSound(isBreak = false) {
   if (!state.prefs.sound) return;
   if (navigator.vibrate) navigator.vibrate([500, 150, 500, 150, 700]);
   if (!audioCtx) return;
+  if (!levelBuffer) await Promise.race([loadLevelSound(), new Promise((r) => setTimeout(r, 1500))]);
+  if (levelBuffer) {
+    const src = audioCtx.createBufferSource();
+    src.buffer = levelBuffer;
+    const gain = audioCtx.createGain();
+    gain.gain.value = 1.6; // o arquivo é baixinho (pico em 56%): sobe para ~90% sem distorcer
+    src.connect(gain).connect(audioCtx.destination);
+    src.start(audioCtx.currentTime + 0.02);
+    return;
+  }
   const notes = isBreak ? NOTES_DOWN : NOTES_UP;
   const t = audioCtx.currentTime + 0.05;
   for (let rep = 0; rep < 2; rep++) {
