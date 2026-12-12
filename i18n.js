@@ -394,7 +394,7 @@ const EN = {
   '● AO VIVO': '● LIVE',
   'Sair da mesa {code}? Você volta para o torneio salvo neste aparelho.':
     'Leave table {code}? You go back to the tournament saved on this device.',
-  "Sushi's Poker ao vivo": "Sushi's Poker live",
+  'Poker dos Amigos ao vivo': 'Poker dos Amigos live',
   'Acompanhe a mesa {code}:': 'Follow table {code}:',
 
   /* ---------- Janelas ---------- */

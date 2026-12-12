@@ -1,7 +1,7 @@
 {
-  "name": "Sushi's Poker",
-  "short_name": "Sushi's Poker",
-  "description": "Timer de blinds, jogadores, pote e premiação da mesa Sushi's Poker.",
+  "name": "Poker dos Amigos",
+  "short_name": "Poker dos Amigos",
+  "description": "Timer de blinds, jogadores, pote e premiação da mesa Poker dos Amigos.",
   "lang": "pt-BR",
   "start_url": "./",
   "scope": "./",

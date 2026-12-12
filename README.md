@@ -1,4 +1,4 @@
-# Sushi's Poker ♠
+# Poker dos Amigos ♠
 
 🇺🇸 [English](#english) · 🇧🇷 [Português](#português)
 
@@ -8,7 +8,7 @@
 
 ## English
 
-Blind timer and tournament manager for the **Sushi's Poker** table: a website and an installable app (PWA).
+Blind timer and tournament manager for the **Poker dos Amigos** table: a website and an installable app (PWA).
 
 ### What it does
 
@@ -54,7 +54,7 @@ When you change app files, bump the cache version in `sw.js` so phones get the u
 
 ## Português
 
-Timer de blinds e controle de torneio da mesa **Sushi's Poker**: site e app instalável (PWA).
+Timer de blinds e controle de torneio da mesa **Poker dos Amigos**: site e app instalável (PWA).
 
 ### O que faz
 

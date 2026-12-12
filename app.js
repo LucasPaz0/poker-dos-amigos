@@ -1511,7 +1511,7 @@ function crc16(str) {
   return crc.toString(16).toUpperCase().padStart(4, '0');
 }
 
-function pixPayload(key, name = 'SUSHIS POKER', city = 'BRASIL', { staticFlag = true } = {}) {
+function pixPayload(key, name = 'POKER DOS AMIGOS', city = 'BRASIL', { staticFlag = true } = {}) {
   const p = emv('00', '01')
     + (staticFlag ? emv('01', '11') : '')
     + emv('26', emv('00', 'br.gov.bcb.pix') + emv('01', key.trim()))
@@ -1524,7 +1524,7 @@ function pixPayload(key, name = 'SUSHIS POKER', city = 'BRASIL', { staticFlag = 
     + '6304';
   return p + crc16(p);
 }
-const pokerPix = () => pixPayload(state.settings.pixKey, asciiUpper('Sushis Poker', 25), 'BRASIL');
+const pokerPix = () => pixPayload(state.settings.pixKey, asciiUpper('Poker dos Amigos', 25), 'BRASIL');
 
 /* ---------------- Acerto de contas ---------------- */
 function openSettle() {
@@ -1948,7 +1948,7 @@ $('#leaveBtn').addEventListener('click', confirmLeave);
 $('#leaveBtn2').addEventListener('click', confirmLeave);
 $('#copyLiveLinkBtn').addEventListener('click', (e) => copyText(liveLink(sync.code), e.currentTarget, '📋 Copiar link'));
 $('#shareLiveBtn').addEventListener('click', async () => {
-  try { await navigator.share({ title: tr("Sushi's Poker ao vivo"), text: tr('Acompanhe a mesa {code}:', { code: sync.code }), url: liveLink(sync.code) }); } catch (e) { /* cancelado */ }
+  try { await navigator.share({ title: tr('Poker dos Amigos ao vivo'), text: tr('Acompanhe a mesa {code}:', { code: sync.code }), url: liveLink(sync.code) }); } catch (e) { /* cancelado */ }
 });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#liveSheet').hidden) closeLive(); });
 
